@@ -41,7 +41,7 @@ export function setupCalls({ db, channel, state, clientId }) {
   async function makePeer() {
     pc = new RTCPeerConnection({ iceServers: await getIce() });
     stream.getTracks().forEach((t) => pc.addTrack(t, stream));
-    pc.ontrack = (e) => { els.remote.srcObject = e.streams[0]; els.status.textContent = ""; };
+    pc.ontrack = (e) => { els.remote.srcObject = e.streams[0]; els.status.textContent = ""; els.remote.play().catch(() => {}); };
     pc.onicecandidate = (e) => { if (e.candidate) signal({ type: "ice", to: peerId, candidate: e.candidate.toJSON() }); };
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === "connected") els.status.textContent = "";
@@ -87,6 +87,8 @@ export function setupCalls({ db, channel, state, clientId }) {
     els.incoming.hidden = true; invite = null;
   });
 
+  // لو المتصفح منع التشغيل التلقائي، أي لمسة على الشاشة تشغّل الفيديو
+  els.overlay.addEventListener("click", () => els.remote.play().catch(() => {}));
   els.hang.addEventListener("click", () => endCall(true));
   els.mute.addEventListener("click", () => {
     const t = stream && stream.getAudioTracks()[0]; if (!t) return;
