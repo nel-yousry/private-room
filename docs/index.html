@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b0d">
+  <meta name="robots" content="noindex,nofollow">
+  <title>الغرفة الخاصة</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- شاشة الدخول -->
+  <main id="login" class="screen">
+    <div class="card">
+      <div class="logo">◆</div>
+      <h1>الغرفة الخاصة</h1>
+      <p class="muted">مكان بينك وبين شخص واحد بس.</p>
+      <label>اسمك
+        <input id="nameInput" maxlength="20" placeholder="مثلاً: نل" autocomplete="off">
+      </label>
+      <label>كود الدخول
+        <input id="codeInput" type="password" placeholder="الكود السري" autocomplete="off">
+      </label>
+      <button id="enterBtn" class="gold">ادخل</button>
+      <p id="loginError" class="error" hidden></p>
+    </div>
+  </main>
+
+  <!-- شاشة الشات -->
+  <main id="chat" class="screen" hidden>
+    <header>
+      <div>
+        <strong>الغرفة الخاصة</strong>
+        <small id="status" class="muted">بيتوصل...</small>
+      </div>
+      <div class="actions">
+        <button id="callBtn" class="icon" title="مكالمة فيديو" aria-label="مكالمة فيديو">📹</button>
+        <button id="leaveBtn" class="icon" title="خروج" aria-label="خروج">⎋</button>
+      </div>
+    </header>
+    <section id="messages" aria-live="polite"></section>
+    <form id="composer">
+      <input id="fileInput" type="file" accept="image/*" hidden>
+      <button type="button" id="photoBtn" class="icon" aria-label="ابعت صورة">🖼️</button>
+      <input id="textInput" placeholder="اكتب رسالة..." autocomplete="off">
+      <button type="submit" class="gold send" aria-label="ابعت">➤</button>
+    </form>
+  </main>
+
+  <!-- شاشة مكالمة الفيديو (المرحلة التانية) -->
+  <div id="callOverlay" hidden>
+    <video id="remoteVideo" autoplay playsinline></video>
+    <video id="localVideo" autoplay playsinline muted></video>
+    <p id="callStatus" class="call-status"></p>
+    <div class="call-actions">
+      <button id="muteBtn" class="icon" aria-label="كتم">🎤</button>
+      <button id="camBtn" class="icon" aria-label="الكاميرا">📷</button>
+      <button id="hangBtn" class="icon danger" aria-label="إنهاء">📞</button>
+    </div>
+  </div>
+
+  <div id="incoming" hidden>
+    <div class="card">
+      <p><strong id="callerName"></strong> بيكلمك فيديو</p>
+      <div class="row">
+        <button id="acceptBtn" class="gold">ردّ</button>
+        <button id="declineBtn" class="ghost">ارفض</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="viewer" hidden><img id="viewerImg" alt=""></div>
+
+  <script src="config.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
