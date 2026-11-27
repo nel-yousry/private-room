@@ -68,14 +68,14 @@ async function openRoom() {
   const roomKey = (await sha256Hex("room:" + state.code)).slice(0, 32);
   state.channel = db.channel("room-" + roomKey, { config: { broadcast: { self: false } } });
   state.channel.on("broadcast", { event: "msg" }, ({ payload }) => addMessage(payload));
+  // مكالمة الفيديو لازم تسجّل إشاراتها قبل ما نشترك في القناة
+  setupCalls({ db, channel: state.channel, state, clientId });
   state.channel.subscribe((s) => {
     if (s === "SUBSCRIBED") setStatus("متصل");
     else if (s === "CHANNEL_ERROR" || s === "TIMED_OUT") setStatus("الاتصال ضعيف... بنحاول");
   });
   // شبكة أمان: لو البث فاتنا رسالة، نسأل القاعدة كل ٤ ثواني
   state.poll = setInterval(loadNew, 4000);
-
-  setupCalls({ db, channel: state.channel, state, clientId });
 }
 
 async function loadNew() {
