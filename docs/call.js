@@ -46,7 +46,7 @@ export function setupCalls({ db, channel, state, clientId }) {
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === "connected") els.status.textContent = "";
       if (pc.connectionState === "failed") { els.status.textContent = "الاتصال فشل"; setTimeout(() => endCall(false), 1500); }
-      if (pc.connectionState === "disconnected") els.status.textContent = "الاتصال ضعيف...";
+      if (pc.connectionState === "disconnected") { els.status.textContent = "الاتصال ضعيف..."; const p = pc; setTimeout(() => { if (pc === p && p.connectionState === "disconnected") endCall(false); }, 8000); }
     };
   }
 
@@ -134,7 +134,7 @@ export function setupCalls({ db, channel, state, clientId }) {
       els.status.textContent = "رفض المكالمة"; setTimeout(() => endCall(false), 1500);
     } else if (m.type === "hangup") {
       if (invite && invite.from === m.from) { els.incoming.hidden = true; invite = null; }
-      else if (pc || stream) { els.status.textContent = "المكالمة خلصت"; setTimeout(() => endCall(false), 1000); }
+      else if (pc || stream) { endCall(false); }
     }
   });
 }
