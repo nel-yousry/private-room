@@ -75,3 +75,6 @@ button { font-family: inherit; font-size: 16px; cursor: pointer; border: 0; bord
 #incoming { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 20; display: flex; align-items: center; justify-content: center; padding: 20px; }
 #viewer { position: fixed; inset: 0; background: rgba(0,0,0,.92); z-index: 30; display: flex; align-items: center; justify-content: center; }
 #viewer img { max-width: 100%; max-height: 100%; }
+.overlay-box { position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 25; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.overlay-box .box { background: #15151a; border: 1px solid #c9a24b; border-radius: 16px; padding: 20px; max-width: 380px; text-align: center; line-height: 1.7; }
+.safety { font-size: 22px; letter-spacing: 2px; color: #e6c775; font-family: monospace; }

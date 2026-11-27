@@ -25,7 +25,7 @@ export function setupCalls({ db, channel, state, clientId }) {
   // بنجيب إعدادات TURN من القاعدة (محمية بالكود، مش مكتوبة في GitHub)
   async function getIce() {
     if (iceServers) return iceServers;
-    const { data, error } = await db.rpc("get_ice", { p_code: state.code });
+    const { data, error } = await db.rpc("get_ice", { p_code: state.auth });
     iceServers = !error && Array.isArray(data) ? data : [{ urls: "stun:stun.l.google.com:19302" }];
     return iceServers;
   }

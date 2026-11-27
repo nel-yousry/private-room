@@ -5,6 +5,7 @@
 // ============================================================
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { setupCalls } from "./call.js";
+import { deriveSecrets, encryptBytes, encryptText, decryptBytes, decryptText } from "./crypto.js";
 
 const { SUPABASE_URL, SUPABASE_ANON_KEY } = window.APP_CONFIG;
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -15,6 +16,7 @@ const els = {
   enter: $("enterBtn"), err: $("loginError"), status: $("status"),
   list: $("messages"), form: $("composer"), text: $("textInput"),
   photoBtn: $("photoBtn"), file: $("fileInput"), leave: $("leaveBtn"),
+  safetyBtn: $("safetyBtn"), safetyBox: $("safetyBox"), safety: $("safetyNumber"), safetyClose: $("safetyClose"),
   viewer: $("viewer"), viewerImg: $("viewerImg"),
 };
 
@@ -22,7 +24,7 @@ const els = {
 let clientId = localStorage.getItem("clientId");
 if (!clientId) { clientId = crypto.randomUUID(); localStorage.setItem("clientId", clientId); }
 
-let state = { code: null, name: null, lastId: 0, channel: null, poll: null, seen: new Set() };
+let state = { code: null, auth: null, key: null, name: null, lastId: 0, channel: null, poll: null, seen: new Set() };
 
 // ---------- أدوات صغيرة ----------
 async function sha256Hex(s) {
@@ -35,7 +37,10 @@ function setStatus(t) { els.status.textContent = t; }
 // ---------- الدخول ----------
 async function tryEnter(name, code, remember = true) {
   els.err.hidden = true;
-  const { data, error } = await db.rpc("check_code", { p_code: code });
+  setStatus("بنجهّز التشفير...");
+  const sec = await deriveSecrets(code); // الكود نفسه عمره ما بيطلع من المتصفح
+  state.auth = sec.auth; state.key = sec.key; els.safety.textContent = sec.safety;
+  const { data, error } = await db.rpc("check_code", { p_code: state.auth });
   if (error || !data) throw new Error(error ? "في مشكلة في الاتصال، جرّب تاني" : "الكود غلط");
   if (remember) { localStorage.setItem("name", name); localStorage.setItem("code", code); }
   state.name = name; state.code = code;
@@ -65,9 +70,9 @@ async function openRoom() {
   await loadNew();
 
   // قناة البث: اسمها مشتق من الكود، فمحدش يعرفها غير اللي معاه الكود
-  const roomKey = (await sha256Hex("room:" + state.code)).slice(0, 32);
+  const roomKey = (await sha256Hex("room:" + state.auth)).slice(0, 32);
   state.channel = db.channel("room-" + roomKey, { config: { broadcast: { self: false } } });
-  state.channel.on("broadcast", { event: "msg" }, ({ payload }) => addMessage(payload));
+  state.channel.on("broadcast", { event: "msg" }, ({ payload }) => addMessage(payload)); // payload مشفّر برضه
   // مكالمة الفيديو لازم تسجّل إشاراتها قبل ما نشترك في القناة
   setupCalls({ db, channel: state.channel, state, clientId });
   state.channel.subscribe((s) => {
@@ -79,26 +84,34 @@ async function openRoom() {
 }
 
 async function loadNew() {
-  const { data, error } = await db.rpc("get_messages", { p_code: state.code, p_after: state.lastId });
+  const { data, error } = await db.rpc("get_messages", { p_code: state.auth, p_after: state.lastId });
   if (error) { setStatus("الاتصال ضعيف... بنحاول"); return; }
-  data.forEach(addMessage);
+  for (const m of data) await addMessage(m);
 }
 
-function addMessage(m) {
+async function addMessage(m) {
   if (state.seen.has(m.id)) return;
   state.seen.add(m.id);
+  // فك التشفير في المتصفح
+  let text = null, imgUrl = null, broken = false;
+  try {
+    if (m.kind === "image") imgUrl = URL.createObjectURL(new Blob([await decryptBytes(state.key, m.body, "image", m.sender)], { type: "image/jpeg" }));
+    else text = await decryptText(state.key, m.body, m.sender);
+  } catch { broken = true; }
   state.lastId = Math.max(state.lastId, m.id);
   const mine = m.client_id === clientId;
   const box = document.createElement("div");
   box.className = "msg " + (mine ? "mine" : "theirs");
   if (!mine) { const w = document.createElement("div"); w.className = "who"; w.textContent = m.sender; box.append(w); }
-  if (m.kind === "image") {
+  if (broken) {
+    const t = document.createElement("div"); t.className = "text"; t.textContent = "🔒 رسالة مش قادرين نفتحها (كود مختلف أو حد عبث بيها)"; box.append(t);
+  } else if (m.kind === "image") {
     const img = document.createElement("img");
-    img.src = m.body; img.alt = "صورة";
-    img.addEventListener("click", () => { els.viewerImg.src = m.body; els.viewer.hidden = false; });
+    img.src = imgUrl; img.alt = "صورة";
+    img.addEventListener("click", () => { els.viewerImg.src = imgUrl; els.viewer.hidden = false; });
     box.append(img);
   } else {
-    const t = document.createElement("div"); t.className = "text"; t.textContent = m.body; box.append(t);
+    const t = document.createElement("div"); t.className = "text"; t.textContent = text; box.append(t);
   }
   const tm = document.createElement("div"); tm.className = "time"; tm.textContent = fmtTime(m.created_at); box.append(tm);
   const nearBottom = els.list.scrollHeight - els.list.scrollTop - els.list.clientHeight < 150;
@@ -106,15 +119,19 @@ function addMessage(m) {
   if (nearBottom || mine) els.list.scrollTop = els.list.scrollHeight;
 }
 els.viewer.addEventListener("click", () => (els.viewer.hidden = true));
+els.safetyBtn.addEventListener("click", () => (els.safetyBox.hidden = false));
+els.safetyClose.addEventListener("click", () => (els.safetyBox.hidden = true));
 
 // ---------- الإرسال ----------
-async function send(kind, body) {
+async function send(kind, plain) {
+  // بنشفّر هنا في المتصفح، والسيرفر بياخد كلام مشفّر بس
+  const body = kind === "image" ? await encryptBytes(state.key, plain, "image", state.name) : await encryptText(state.key, plain, state.name);
   const { data, error } = await db.rpc("send_message", {
-    p_code: state.code, p_sender: state.name, p_client: clientId, p_kind: kind, p_body: body,
+    p_code: state.auth, p_sender: state.name, p_client: clientId, p_kind: kind, p_body: body,
   });
   if (error) { alert("الرسالة ما اتبعتتش، جرّب تاني"); return false; }
   const row = data[0];
-  addMessage(row);
+  await addMessage(row);
   state.channel.send({ type: "broadcast", event: "msg", payload: row }); // نبلّغ الطرف التاني فورًا
   return true;
 }
@@ -137,7 +154,7 @@ function shrinkImage(file, maxSide = 1280, quality = 0.78) {
       const c = document.createElement("canvas");
       c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-      resolve(c.toDataURL("image/jpeg", quality));
+      c.toBlob(async (b) => resolve(new Uint8Array(await b.arrayBuffer())), "image/jpeg", quality);
     };
     img.onerror = reject;
     img.src = URL.createObjectURL(file);
