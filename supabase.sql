@@ -70,3 +70,8 @@ grant execute on function get_messages(text, bigint), send_message(text,text,tex
 
 -- أنشئ الغرفة بالكود بتاعك (غيّر الكود قبل التشغيل!)
 -- insert into rooms (code_hash) values (encode(digest('الكود-هنا', 'sha256'), 'hex'));
+
+-- ===== المرحلة التانية والتالتة =====
+-- ملحوظة: p_code في الدوال دي هو "تذكرة الدخول" (auth) المشتقة من الكود في المتصفح، مش الكود نفسه.
+-- وcode_hash = sha256(hex(auth)). شوف README: "تغيير الكود السري".
+-- جدول settings فيه صف 'ice' (إعدادات STUN/TURN كـ json) والدالة get_ice(p_code) بترجّعه لو التذكرة صح.
